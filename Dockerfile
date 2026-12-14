@@ -1,6 +1,7 @@
 FROM php:8.3-apache
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
     libfreetype6-dev \
     libjpeg62-turbo-dev \
     libpng-dev \
@@ -31,7 +32,9 @@ WORKDIR /var/www/html
 COPY src/ /var/www/html/
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
-RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
+# 启用 PDO MySQL TLS，适配 Northflank 强制加密连接（--require_secure_transport=ON）
+RUN php -r '$f="/var/www/html/core/db/MysqlDialect.php"; $s=file_get_contents($f); $old="PDO::ATTR_TIMEOUT => 5,"; $new="PDO::ATTR_TIMEOUT => 5, PDO::MYSQL_ATTR_SSL_CA => \"/etc/ssl/certs/ca-certificates.crt\", PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => false,"; if(strpos($s,$old)===false){exit(1);} file_put_contents($f, str_replace($old,$new,$s));' \
+  && sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
   && chmod +x /usr/local/bin/docker-entrypoint.sh
 
 EXPOSE 80
